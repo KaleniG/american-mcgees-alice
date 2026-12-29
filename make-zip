@@ -1,29 +1,35 @@
 #!/usr/bin/env bash
-# Packs this folder together with the game into a zip, for playing on another computer of
-# yours: ./make-zip "American McGee's Alice.7z" [FOLDER FOR THE ZIP]
+# Packs this folder into "American McGee's Alice.zip", with the original game, unpacked, in the folder
+# Game, for playing on another computer of yours:
+#   ./make-zip ALICE.7z|Alice1/bin/alice.exe [FOLDER FOR THE ZIP]
 set -euo pipefail
 
-name="American McGee's Alice.7z"
-sha256="b253bb2c9c875f1838a711d0fe4f12f4bc2c6207db3baae6431af962eca8705d"
-
 here="$(cd "$(dirname "$0")" && pwd)"
-[ "$#" -ge 1 ] || { echo "Usage: ./make-zip \"$name\" [FOLDER]" >&2; exit 2; }
-# Only that one file; nothing else ends up in there by accident.
-if [ "$(sha256sum "$1" | cut -d' ' -f1)" != "$sha256" ]; then
-  echo "make-zip: $1 is not the file this was made for" >&2
-  exit 1
-fi
-mkdir -p "${2:-$here/dist}"
-to="$(cd "${2:-$here/dist}" && pwd)/american-mcgees-alice.zip"
+to="$here/dist"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/Game" "$work/nix"
+found=""
 
-folder="$here/dist/american-mcgees-alice"
-mkdir -p "$folder/nix"
-cp "$1" "$folder/$name"
-chmod 644 "$folder/$name"
+for file in "$@"; do
+  if [ -d "$file" ]; then to="$(cd "$file" && pwd)"; continue; fi
+  # Only the original game, unchanged; nothing else ends up in there by accident.
+  case "$(sha256sum "$file" | cut -d' ' -f1)" in
+    b253bb2c9c875f1838a711d0fe4f12f4bc2c6207db3baae6431af962eca8705d) 7z x -bso0 -bsp0 -o"$work/Game" "$file" ;;
+    08bcbe4b549633b24c90a1ab36bf516bd8873432c68b37248c98ee4225506e50)
+      # alice.exe in an unpacked game, such as Game/Alice1/bin/alice.exe of an earlier zip
+      cp -r "$(dirname "$file")/.." "$work/Game/Alice1" ;;
+    *) echo "make-zip: $file is not the original game" >&2; exit 1 ;;
+  esac
+  found=yes
+done
+[ -n "$found" ] || { echo 'Usage: ./make-zip ALICE.7z|Alice1/bin/alice.exe [FOLDER]' >&2; exit 2; }
+chmod -R u+rwX,go+rX "$work/Game"
 
 cd "$here"
-cp README.md LICENSE american-mcgees-alice icon.png package.nix flake.nix flake.lock make-zip "$folder/"
-cp nix/module.nix "$folder/nix/"
-# FS: leave out what an older zip still had; the game is already compressed
-(cd dist && zip -qr -n .7z -FS "$to" american-mcgees-alice)
-echo "$to"
+cp README.md LICENSE american-mcgees-alice icon.png package.nix flake.nix flake.lock make-zip "$work/"
+cp nix/module.nix "$work/nix/"
+mkdir -p "$to"
+rm -f "$to/American McGee's Alice.zip"
+(cd "$work" && zip -qr9 "$to/American McGee's Alice.zip" .)
+echo "$to/American McGee's Alice.zip"

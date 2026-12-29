@@ -17,8 +17,8 @@ Linux with Wine: in full screen, in widescreen, and with a gamepad.
 
 ## What you need
 
-The game itself. It is not in the git repository; the zip version of this folder has it next to
-this README. Either of these works:
+The game itself. It is not in the git repository; the zip version of this project has it,
+unpacked, in the folder `Game`. Either of these works:
 
 - `American McGee's Alice.7z`, SHA-256
   `b253bb2c9c875f1838a711d0fe4f12f4bc2c6207db3baae6431af962eca8705d`
@@ -214,5 +214,5 @@ a simulated one, on NixOS.
   This project has nothing to do with them. Please don't upload the game here or ask for it in the
   issues.
 
-`./make-zip "American McGee's Alice.7z"` packs this folder together with the game into a zip in
+`./make-zip "American McGee's Alice.7z"` packs this project together with the game into a zip in
 `dist/`, or in the folder you name behind it, for your own computers (needs `zip`).

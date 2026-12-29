@@ -37,8 +37,8 @@ Usage: american-mcgees-alice [command]
   menu               add the game to your app menu (not needed on NixOS)
   status             show what is installed where
 
-Without FILE, the archive is looked for next to this script, in the current folder and
-in your Downloads.
+Without FILE, the archive is looked for in the folder Game, next to this script, in the
+current folder and in your Downloads.
 USAGE
 }
 
@@ -67,7 +67,7 @@ find_archive() { # [PATH GIVEN BY THE USER]
     printf '%s\n' "$1"
     return
   fi
-  for dir in "$here" "$PWD" "$HOME/Downloads"; do
+  for dir in "$here/Game" "$here" "$PWD/Game" "$PWD" "$HOME/Downloads"; do
     for f in "$dir/Alice1" "$dir/$archive_name"; do
       if [ -e "$f" ] && [ ! "$f" -ef "$data/Alice1" ]; then printf '%s\n' "$f"; return; fi
     done
