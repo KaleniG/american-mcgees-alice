@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts "American McGee's Alice" (2000, in the version of 2011) with Wine: in full screen or
-# in a small window, in widescreen, and with a gamepad.
+# Starts "American McGee's Alice" (2000, in the version of 2011) with Wine: in full screen, in
+# widescreen, and with a gamepad.
 # https://github.com/KaleniG/american-mcgees-alice
 #
 # No file of the game is changed. The README explains how this works.
@@ -31,9 +31,7 @@ usage() {
   cat <<'USAGE'
 Usage: american-mcgees-alice [command]
 
-  choose             ask whether to start it in full screen or in a window (default)
-  play               start it in full screen
-  window [SIZE]      start it in a window; SIZE is 1280x720 if you don't say
+  play               start the game (default)
   install [FILE]     set everything up; FILE is "American McGee's Alice.7z", or a folder
                      with the game, such as Alice1 in Alice: Madness Returns
   menu               add the game to your app menu (not needed on NixOS)
@@ -107,7 +105,7 @@ first_settings() {
   folder="$(settings_folder)"
   [ ! -f "$folder/config.cfg" ] || return 0
   mkdir -p "$folder"
-  { cat "$game/base/config.cfg"; cat <<'CFG'
+  { grep -v r_fullscreen "$game/base/config.cfg"; cat <<'CFG'
 
 seta in_joystick "1"
 bind JOY1 "+moveup"
@@ -162,25 +160,36 @@ cmd_install() {
 # ── starting ────────────────────────────────────────────────────────────────
 # The size of the main screen, as programs of the X window system see it
 screen_size() {
-  local size
-  size="$(xrandr --current 2>/dev/null | sed -n 's/.* connected primary \([0-9]*x[0-9]*\)+.*/\1/p' | head -n 1)"
-  if [ -z "$size" ]; then
-    size="$(xrandr --current 2>/dev/null | sed -n 's/.* connected \([0-9]*x[0-9]*\)+.*/\1/p' | head -n 1)"
-  fi
-  echo "${size:-1920x1080}"
+  local size="" primary
+  # Under Wayland, it may take a moment until the X window system is there
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    for primary in " primary" ""; do
+      size="$(xrandr --current 2>/dev/null | sed -n "s/.* connected$primary \([0-9]*x[0-9]*\)+.*/\1/p" | head -n 1)"
+      if [ -n "$size" ]; then echo "$size"; return; fi
+    done
+    sleep 0.3
+  done
+  echo 1920x1080
 }
 
-wine_settings() { # SIZE
-  local wanted file="$data/settings.reg"
-  # The desktop: the game runs in a window with a Windows desktop of its own, because it can't
-  # change the size of the real screen there. As large as the screen, it is in full screen.
+wine_settings() { # full SIZE | window
+  local wanted desktop="-" file="$data/settings.reg" size="${2:-1x1}"
+  # Full screen: the game runs on a Windows desktop of its own, which is as large as the screen.
+  # Without that, it would minimize itself whenever it isn't the active window, and sometimes
+  # right at the start.
+  # In a window: none of that. If full screen is turned on in the game then, Wine enlarges the
+  # picture instead of changing the real screen's size (Wine 10 and newer).
+  if [ "$1" = full ]; then desktop='"Alice"'; fi
   wanted="REGEDIT4
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Explorer]
-\"Desktop\"=\"Alice\"
+\"Desktop\"=$desktop
 
 [HKEY_CURRENT_USER\\Software\\Wine\\Explorer\\Desktops]
-\"Alice\"=\"$1\"
+\"Alice\"=\"$size\"
+
+[HKEY_CURRENT_USER\\Software\\Wine\\X11 Driver]
+\"EmulateModeset\"=\"Y\"
 
 [HKEY_CURRENT_USER\\Control Panel\\Colors]
 \"Background\"=\"0 0 0\""
@@ -191,53 +200,40 @@ wine_settings() { # SIZE
   "$WINESERVER" -k 9>&- || true
 }
 
-# Prints the picture size that the game, running as process $1, says it got
-picture_size() {
+# Prints the last picture size that the game says it got
+logged_size() {
+  sed -n 's/^MODE: *[-0-9]*, \([0-9]*\) x \([0-9]*\).*/\1x\2/p' "$game/base/qconsole.log" 2>/dev/null | tail -n 1
+}
+
+# The same, as soon as the game, running as process $1, got there
+wait_for_size() {
   local i
   for ((i = 0; i < 300; i++)); do
-    sed -n 's/^MODE: *[-0-9]*, \([0-9]*\) x \([0-9]*\).*/\1x\2/p' "$game/base/qconsole.log" 2>/dev/null | head -n 1 | grep . && return
+    logged_size | grep . && return
     kill -0 "$1" 2>/dev/null || return 0
     sleep 0.1
   done
 }
 
-start() { # SIZE
-  local size="$1" width="${1%x*}" height="${1#*x}" version known low=0 high=80 mode got pid fov
-  [ -f "$game/alice.exe" ] || die "The game is not installed yet. In a terminal, run: $me install \"/path/to/$archive_name\""
-  need "$WINE" "$WINESERVER"
-  make_prefix
-  exec 9> "$data/lock"
-  flock -n 9 || die "the game is already open"
-  # Nothing of Wine may keep that lock, some of it stays for a while: 9>&-
-  first_settings
+run_game() { # [more options of the game]
+  rm -f base/qconsole.log
+  "$WINE" alice.exe -RunningFromAlice2 +set logfile 2 "$@" +exec launcher.cfg >/dev/null 2>&1 9>&- &
+  pid=$!
+}
 
-  wine_settings "$size"
-
-  # On wide screens the game shows less at the top and bottom instead of more at the sides.
-  # Walking forward sets the right angle, and so does F10.
-  fov="$(awk -v w="$width" -v h="$height" 'BEGIN { a = w / h * 3 / 4; if (a < 1) a = 1; printf "%.1f", atan2(a, 1) * 360 / 3.14159265 }')"
-  cat > "$game/base/launcher.cfg" <<CFG
-alias +forwardwide "+forward; fov $fov"
-alias -forwardwide "-forward"
-bind w "+forwardwide"
-bind F10 "fov $fov"
-CFG
-
-  # The game only knows picture sizes by their number in Windows' list, which is a different
-  # one for each screen and Wine. It says in its log which size it got: look for the right
-  # number the first time, and remember it.
-  version="$size $("$WINE" --version 9>&-)"
+# The game only knows picture sizes by their number in Windows' list, which is a different one
+# for each screen and Wine. It says in its log which size it got: look for the right number the
+# first time, and remember it.
+run_with_size() { # SIZE FULLSCREEN(1|0)
+  local width="${1%x*}" height="${1#*x}" low=0 high=80 mode known key got
+  key="$1 $2 $screen"
   touch "$data/sizes"
-  known="$(sed -n "s/^$version = //p" "$data/sizes" | tail -n 1)"
+  known="$(sed -n "s/^$key = //p" "$data/sizes" | tail -n 1)"
   mode="${known:-11}"
-  cd "$game"
   while true; do
-    rm -f base/qconsole.log
-    "$WINE" alice.exe -RunningFromAlice2 +set logfile 2 +set r_mode "$mode" +set r_fullscreen 1 +exec launcher.cfg \
-      >/dev/null 2>&1 9>&- &
-    pid=$!
-    got="$(picture_size "$pid")"
-    if [ "$got" = "$size" ] || [ -z "$got" ] || [ "$low" -ge "$high" ]; then break; fi
+    run_game +set r_mode "$mode" +set r_fullscreen "$2"
+    got="$(wait_for_size "$pid")"
+    if [ "$got" = "$1" ] || [ -z "$got" ] || [ "$low" -ge "$high" ]; then break; fi
     if [ "$got" = 0x0 ] || [ "${got%x*}" -gt "$width" ] || { [ "${got%x*}" = "$width" ] && [ "${got#*x}" -gt "$height" ]; }; then
       high=$((mode - 1))
     else
@@ -250,22 +246,55 @@ CFG
     "$WINESERVER" -k 9>&- || true
     wait "$pid" 2>/dev/null || true
   done
-  if [ "$got" = "$size" ] && [ "$known" != "$mode" ]; then echo "$version = $mode" >> "$data/sizes"; fi
-  wait "$pid" || true
+  if [ "$got" = "$1" ] && [ "$known" != "$mode" ]; then echo "$key = $mode" >> "$data/sizes"; fi
 }
 
-# What the app menu starts
-cmd_choose() {
-  local answer="" result=0
-  if command -v zenity >/dev/null; then
-    answer="$(zenity --question --title="$title" --icon="$name" \
-      --text="How do you want to play?" --ok-label="Full Screen" --cancel-label="Cancel" \
-      --extra-button="Small Window" 2>/dev/null)" || result=$?
-    if [ "$answer" = "Small Window" ]; then start 1280x720; return; fi
-    if [ "$result" = 1 ]; then return; fi
-    # Anything else but 0: the question didn't work, so just start
+# On wide screens the game shows less at the top and bottom instead of more at the sides.
+# Walking forward sets the right angle, and so does F10.
+wide_view() { # SIZE
+  local fov
+  fov="$(echo "$1" | awk -F x '{ a = $1 / $2 * 3 / 4; if (a < 1) a = 1; printf "%.1f", atan2(a, 1) * 360 / 3.14159265 }')"
+  cat > base/launcher.cfg <<CFG
+alias +forwardwide "+forward; fov $fov"
+alias -forwardwide "-forward"
+bind w "+forwardwide"
+bind F10 "fov $fov"
+CFG
+}
+
+cmd_play() {
+  local size screen pid last
+  [ -f "$game/alice.exe" ] || die "The game is not installed yet. In a terminal, run: $me install \"/path/to/$archive_name\""
+  need "$WINE" "$WINESERVER"
+  make_prefix
+  exec 9> "$data/lock"
+  flock -n 9 || die "the game is already open"
+  # Nothing of Wine may keep that lock, some of it stays for a while: 9>&-
+  first_settings
+  cd "$game"
+  size="$(screen_size)"
+  screen="$size $("$WINE" --version 9>&-)"
+
+  if grep -q '^seta r_fullscreen "0"' "$(settings_folder)/config.cfg"; then
+    # Full screen was turned off in the game's settings: they decide about the size as well,
+    # after a first time in a small window
+    wine_settings window
+    last="$(logged_size)"
+    if [ "$(cat "$data/window" 2>/dev/null)" = "$screen" ] && [ -n "$last" ] && [ "$last" != 0x0 ]; then
+      wide_view "$last"
+      run_game
+    else
+      wide_view 1280x720
+      run_with_size 1280x720 0
+      echo "$screen" > "$data/window"
+    fi
+  else
+    rm -f "$data/window"
+    wine_settings full "$size"
+    wide_view "$size"
+    run_with_size "$size" 1
   fi
-  start "$(screen_size)"
+  wait "$pid" || true
 }
 
 cmd_menu() {
@@ -281,19 +310,10 @@ cmd_menu() {
 Type=Application
 Name=$title
 Comment=A dark journey through Wonderland
-Exec="$data/$name" choose
+Exec="$data/$name"
 Icon=$name
 Categories=Game;
 StartupWMClass=explorer.exe
-Actions=full;window;
-
-[Desktop Action full]
-Name=Play in Full Screen
-Exec="$data/$name" play
-
-[Desktop Action window]
-Name=Play in a Small Window
-Exec="$data/$name" window
 ENTRY
   if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$share/applications" || true; fi
   say "Added to your app menu."
@@ -306,13 +326,8 @@ cmd_status() {
   echo "Screen      : $(screen_size)"
 }
 
-case "${1:-choose}" in
-  choose) cmd_choose ;;
-  play) start "$(screen_size)" ;;
-  window)
-    [[ "${2:-1280x720}" =~ ^[0-9]+x[0-9]+$ ]] || die "the size should look like 1280x720"
-    start "${2:-1280x720}"
-    ;;
+case "${1:-play}" in
+  play) cmd_play ;;
   install) cmd_install "${2:-}" ;;
   menu) cmd_menu ;;
   status) cmd_status ;;

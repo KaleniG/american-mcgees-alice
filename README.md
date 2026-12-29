@@ -5,7 +5,7 @@
 *American McGee's Alice* is a game from 2000 by Rogue Entertainment and Electronic Arts, built on
 the engine of Quake III: Alice returns to a Wonderland that has gone mad. This is about the
 version of 2011, with better textures, which came with *Alice: Madness Returns*. It runs it on
-Linux with Wine: in full screen or in a small window, in widescreen, and with a gamepad.
+Linux with Wine: in full screen, in widescreen, and with a gamepad.
 
 - [What you need](#what-you-need)
 - [NixOS](#nixos) · [Debian, Ubuntu, Mint](#debian-ubuntu-mint) · [Fedora](#fedora) ·
@@ -89,7 +89,7 @@ There is also `overlays.default`, which adds `pkgs.american-mcgees-alice`.
 
 ```sh
 sudo dpkg --add-architecture i386 && sudo apt update
-sudo apt install wine wine32:i386 7zip x11-xserver-utils zenity
+sudo apt install wine wine32:i386 7zip x11-xserver-utils
 ```
 
 Then, in the folder with this README:
@@ -103,7 +103,7 @@ Then, in the folder with this README:
 ## Fedora
 
 ```sh
-sudo dnf install wine 7zip xrandr zenity
+sudo dnf install wine 7zip xrandr
 ```
 
 Then the same three commands as for [Debian](#debian-ubuntu-mint).
@@ -111,16 +111,15 @@ Then the same three commands as for [Debian](#debian-ubuntu-mint).
 ## Arch
 
 ```sh
-sudo pacman -S wine 7zip xorg-xrandr zenity
+sudo pacman -S wine 7zip xorg-xrandr
 ```
 
 Then the same three commands as for [Debian](#debian-ubuntu-mint).
 
 ## Other Linux
 
-Install Wine with support for 32-bit programs, `7z` (or `bsdtar`) and `xrandr`. With `zenity`, the
-game can ask how to start. Then use the same three commands as for
-[Debian](#debian-ubuntu-mint).
+Install Wine 10 or newer with support for 32-bit programs, `7z` (or `bsdtar`) and `xrandr`. Then use
+the same three commands as for [Debian](#debian-ubuntu-mint).
 
 ## Windows
 
@@ -151,19 +150,18 @@ see [How it works](#how-it-works). Not tested here.
 Connect the gamepad before you start the game. In the menus, use the mouse or the arrow keys and
 Enter. All keys can be changed in the game's settings.
 
-**Full screen or a small window:** the game asks when it starts. To skip the question, right-click
-the game in the app menu, or use one of these commands:
+The game starts in full screen. To play in a window, turn *Fullscreen* off in the game, under
+*Settings*, *Video*, and start the game again: it is in a normal window from then on, and you can
+change its resolution there too. In full screen, it always uses the resolution of your screen.
+
+All commands:
 
 ```
-american-mcgees-alice                  start the game; asks whether to use full screen or a window
-american-mcgees-alice play             start it in full screen
-american-mcgees-alice window [SIZE]    start it in a window, 1280x720 if you don't say how large
+american-mcgees-alice                  start the game
 american-mcgees-alice install [FILE]   set everything up from the game's file
 american-mcgees-alice menu             add the game to the app menu (not needed on NixOS)
 american-mcgees-alice status           show what is installed where
 ```
-
-Leave the resolution in the game's own settings alone: it is set at each start.
 
 `status` also shows the folder with your saved games. To move them to another PC, copy that folder.
 Everything is in `~/.local/share/american-mcgees-alice`; to keep it somewhere else, set `ALICE_DIR`
@@ -178,13 +176,14 @@ No file of the game is changed. The script starts it with Wine, in a Wine folder
 **`-RunningFromAlice2`** is how *Madness Returns* starts it. Without that, this version ends
 at once.
 
-**The window** is a small Windows desktop that Wine draws, of exactly the size the picture should
-have. The game can't change the resolution of your real screen there.
+**Full screen** is a Windows desktop that Wine draws, of exactly the size of your screen. The game
+can't change the resolution of your real screen there, and doesn't minimize itself. In a window, it
+runs without that desktop.
 
 **The resolution.** This version only knows a resolution by its number in Windows' list of them,
 and that list is different for each screen. The game writes the size it got to its log; the script
 reads that, tries the next number if it was the wrong one, and remembers the right one. So the
-first start in a new size can take some seconds longer.
+first start can take some seconds longer.
 
 **The wide view.** On a wide screen, the game cuts off the top and bottom of the 4:3 picture
 instead of showing more at the sides. The console command `fov` changes that, but the game forgets

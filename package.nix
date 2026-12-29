@@ -12,7 +12,6 @@
 , p7zip
 , util-linux
 , xrandr
-, zenity
   # Where the game and its saved games are kept, e.g. "$HOME/Games/Alice".
   # null: ~/.local/share/american-mcgees-alice
 , gameFolder ? null
@@ -22,7 +21,7 @@ let
   wrapperArgs = [
     "--set" "ALICE_PACKAGED" "1"
     "--prefix" "PATH" ":" (lib.makeBinPath [
-      wine coreutils gawk gnugrep gnused libnotify p7zip util-linux xrandr zenity
+      wine coreutils gawk gnugrep gnused libnotify p7zip util-linux xrandr
     ])
   ] ++ lib.optionals (gameFolder != null) [
     # Double quotes, so that $HOME in it works.
@@ -47,12 +46,10 @@ stdenvNoCC.mkDerivation {
       name = "american-mcgees-alice";
       desktopName = "American McGee's Alice";
       comment = "A dark journey through Wonderland";
-      exec = "american-mcgees-alice choose";
+      exec = "american-mcgees-alice";
       icon = "american-mcgees-alice";
       categories = [ "Game" ];
       startupWMClass = "explorer.exe"; # Wine's desktop window, which the game runs in
-      actions.full = { name = "Play in Full Screen"; exec = "american-mcgees-alice play"; };
-      actions.window = { name = "Play in a Small Window"; exec = "american-mcgees-alice window"; };
     })
   ];
 
