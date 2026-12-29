@@ -175,8 +175,8 @@ if you used `menu`, also `~/.local/share/applications/american-mcgees-alice.desk
 
 No file of the game is changed. The script starts it with Wine, in a Wine folder of its own.
 
-**`-RunningFromAlice2`** is how *Madness Returns* starts it. Without that, this version only opens
-*Madness Returns*.
+**`-RunningFromAlice2`** is how *Madness Returns* starts it. Without that, this version ends
+at once.
 
 **The window** is a small Windows desktop that Wine draws, of exactly the size the picture should
 have. The game can't change the resolution of your real screen there.

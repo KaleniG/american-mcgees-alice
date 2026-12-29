@@ -3,7 +3,7 @@
 , makeWrapper
 , makeDesktopItem
 , copyDesktopItems
-, winePackages
+, wine
 , coreutils
 , gawk
 , gnugrep
@@ -22,7 +22,7 @@ let
   wrapperArgs = [
     "--set" "ALICE_PACKAGED" "1"
     "--prefix" "PATH" ":" (lib.makeBinPath [
-      winePackages.stable coreutils gawk gnugrep gnused libnotify p7zip util-linux xrandr zenity
+      wine coreutils gawk gnugrep gnused libnotify p7zip util-linux xrandr zenity
     ])
   ] ++ lib.optionals (gameFolder != null) [
     # Double quotes, so that $HOME in it works.
