@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Packs this folder together with the game into a zip, for playing on another computer of
+# yours: ./make-zip "American McGee's Alice.7z" [FOLDER FOR THE ZIP]
+set -euo pipefail
+
+name="American McGee's Alice.7z"
+sha256="b253bb2c9c875f1838a711d0fe4f12f4bc2c6207db3baae6431af962eca8705d"
+
+here="$(cd "$(dirname "$0")" && pwd)"
+[ "$#" -ge 1 ] || { echo "Usage: ./make-zip \"$name\" [FOLDER]" >&2; exit 2; }
+# Only that one file; nothing else ends up in there by accident.
+if [ "$(sha256sum "$1" | cut -d' ' -f1)" != "$sha256" ]; then
+  echo "make-zip: $1 is not the file this was made for" >&2
+  exit 1
+fi
+mkdir -p "${2:-$here/dist}"
+to="$(cd "${2:-$here/dist}" && pwd)/american-mcgees-alice.zip"
+
+folder="$here/dist/american-mcgees-alice"
+mkdir -p "$folder/nix"
+cp "$1" "$folder/$name"
+chmod 644 "$folder/$name"
+
+cd "$here"
+cp README.md LICENSE american-mcgees-alice icon.png package.nix flake.nix flake.lock make-zip "$folder/"
+cp nix/module.nix "$folder/nix/"
+# FS: leave out what an older zip still had; the game is already compressed
+(cd dist && zip -qr -n .7z -FS "$to" american-mcgees-alice)
+echo "$to"
