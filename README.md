@@ -1,6 +1,6 @@
-<img src="icon.png" width="96" align="right" alt="">
+<p align="center"><img src="icon.png" width="128" alt=""></p>
 
-# American McGee's Alice
+<h1 align="center">American McGee's Alice</h1>
 
 *American McGee's Alice* is a game from 2000 by Rogue Entertainment and Electronic Arts, built on
 the engine of Quake III: Alice returns to a Wonderland that has gone mad. This is about the
